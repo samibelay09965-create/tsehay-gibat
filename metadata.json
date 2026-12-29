@@ -1,0 +1,8 @@
+{
+  "name": "Remix Tsehay Gibat",
+  "description": "ፀሐይ ግባት አንደኛ ደረጃ ትምህርት ቤት — textbooks, study alarms, AI tutor, chat, notifications, and admin portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

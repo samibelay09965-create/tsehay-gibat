@@ -1,0 +1,415 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'samibelay09965@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidMemberList(members) {
+      return members is list &&
+        members.size() >= 1 &&
+        members.size() <= 50 &&
+        members[0] is string;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        isOptionalString(data, 'phone', 30) &&
+        data.educationLevel in ['primary', 'secondary'] &&
+        data.grade is int && data.grade >= 1 && data.grade <= 12 &&
+        data.gender in ['male', 'female'] &&
+        (!('age' in data) || (data.age is int && data.age >= 5 && data.age <= 99)) &&
+        data.role in ['student', 'admin'] &&
+        data.twoFactorEnabled is bool &&
+        data.preferredLanguage in ['am', 'en'] &&
+        data.onboardingComplete is bool &&
+        isOptionalString(data, 'photoUrl', 500) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDirectoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.educationLevel in ['primary', 'secondary'] &&
+        data.grade is int && data.grade >= 1 && data.grade <= 12 &&
+        data.role in ['student', 'admin'] &&
+        data.listed is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudySchedule(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+        data.startTime is string && data.startTime.size() >= 4 && data.startTime.size() <= 16 &&
+        data.endTime is string && data.endTime.size() >= 4 && data.endTime.size() <= 16 &&
+        data.hour is int && data.hour >= 0 && data.hour <= 23 &&
+        data.minute is int && data.minute >= 0 && data.minute <= 59 &&
+        data.enabled is bool &&
+        isOptionalString(data, 'notes', 200) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidActivity(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.category in ['book', 'study', 'ai', 'report', 'chat', 'security'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.detail is string && data.detail.size() <= 300 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTextbook(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+        data.educationLevel in ['primary', 'secondary'] &&
+        data.grade is int && data.grade >= 1 && data.grade <= 12 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.contentSummary is string && data.contentSummary.size() <= 20000 &&
+        data.chapterCount is int && data.chapterCount >= 1 && data.chapterCount <= 40 &&
+        data.fileSizeKb is int && data.fileSizeKb >= 1 && data.fileSizeKb <= 500000 &&
+        isOptionalString(data, 'accentColorHex', 12) &&
+        data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 128 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1500 &&
+        data.category in ['admin', 'feature', 'security', 'event'] &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReport(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 100 &&
+        data.category in ['bug', 'feedback', 'suggestion', 'textbook'] &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+        data.status in ['open', 'reviewed', 'resolved'] &&
+        isOptionalString(data, 'adminNote', 500) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatRoom(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.roomType in ['group', 'channel', 'private'] &&
+        data.visibility in ['public', 'private'] &&
+        isOptionalString(data, 'description', 300) &&
+        data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+        data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 100 &&
+        isValidMemberList(data.memberUids) &&
+        isOptionalString(data, 'lastMessage', 500) &&
+        isOptionalString(data, 'lastSenderName', 100) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.roomId is string && data.roomId.size() >= 1 && data.roomId.size() <= 128 &&
+        data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
+        data.visibility in ['public', 'private'] &&
+        isValidMemberList(data.memberUids) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // --- Admin Registry ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // --- Users (Private PII) & Subcollections ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'fullName', 'email', 'educationLevel', 'grade', 'gender', 'role', 'twoFactorEnabled', 'preferredLanguage', 'onboardingComplete', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'email', 'phone', 'educationLevel', 'grade', 'gender', 'age', 'role', 'twoFactorEnabled', 'preferredLanguage', 'onboardingComplete', 'photoUrl', 'createdAt', 'updatedAt']) &&
+        (incoming().role == 'student' || (incoming().role == 'admin' && isAdmin()));
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().userId == existing().userId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'educationLevel', 'grade', 'gender', 'age', 'twoFactorEnabled', 'preferredLanguage', 'onboardingComplete', 'photoUrl', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Personal study schedules & alarms
+      match /schedules/{scheduleId} {
+        allow get: if isValidId(userId) && isValidId(scheduleId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(scheduleId) &&
+          isOwner(userId) &&
+          isValidStudySchedule(incoming()) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'subject', 'startTime', 'endTime', 'hour', 'minute', 'enabled', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'subject', 'startTime', 'endTime', 'hour', 'minute', 'enabled', 'notes', 'createdAt', 'updatedAt']);
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(scheduleId) &&
+          isOwner(userId) &&
+          isValidStudySchedule(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'startTime', 'endTime', 'hour', 'minute', 'enabled', 'notes', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(scheduleId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Personal activity history
+      match /activities/{activityId} {
+        allow get: if isValidId(userId) && isValidId(activityId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(activityId) &&
+          isOwner(userId) &&
+          isValidActivity(incoming()) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'category', 'title', 'detail', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'category', 'title', 'detail', 'createdAt']);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(activityId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- Minimal Peer Directory (NO PII) ---
+    match /directory/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (existing().listed == true || isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.listed == true || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidDirectoryEntry(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'educationLevel', 'grade', 'role', 'listed', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'educationLevel', 'grade', 'role', 'listed', 'updatedAt']) &&
+        (incoming().role == 'student' || (incoming().role == 'admin' && isAdmin()));
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidDirectoryEntry(incoming()) &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().userId == existing().userId &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'educationLevel', 'grade', 'listed', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // --- School Textbooks ---
+    match /textbooks/{bookId} {
+      allow get: if isSignedIn() && isValidId(bookId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+
+      allow create: if isAdmin() &&
+        isValidId(bookId) &&
+        isValidTextbook(incoming()) &&
+        incoming().keys().hasAll(['title', 'subject', 'educationLevel', 'grade', 'description', 'contentSummary', 'chapterCount', 'fileSizeKb', 'uploadedBy', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'subject', 'educationLevel', 'grade', 'description', 'contentSummary', 'chapterCount', 'fileSizeKb', 'accentColorHex', 'uploadedBy', 'published', 'createdAt', 'updatedAt']);
+
+      allow update: if isAdmin() &&
+        isValidId(bookId) &&
+        isValidTextbook(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isAdmin() && isValidId(bookId);
+    }
+
+    // --- School Announcements & Feature Alerts ---
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+
+      allow create: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().keys().hasAll(['title', 'body', 'category', 'authorName', 'authorId', 'published', 'createdAt']) &&
+        incoming().keys().hasOnly(['title', 'body', 'category', 'authorName', 'authorId', 'published', 'createdAt']);
+
+      allow update: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // --- Student Issue Reports & Feedback ---
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().keys().hasAll(['userId', 'reporterName', 'category', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'reporterName', 'category', 'subject', 'message', 'status', 'adminNote', 'createdAt', 'updatedAt']);
+
+      allow update: if isAdmin() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // --- School Chat Rooms (Groups, Channels, Private Chats) ---
+    match /chatRooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) && (
+        existing().visibility == 'public' ||
+        request.auth.uid in existing().memberUids ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.visibility == 'public' ||
+        request.auth.uid in resource.data.memberUids ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(roomId) &&
+        isValidChatRoom(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().keys().hasAll(['name', 'roomType', 'visibility', 'creatorId', 'creatorName', 'memberUids', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'roomType', 'visibility', 'description', 'creatorId', 'creatorName', 'memberUids', 'lastMessage', 'lastSenderName', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+        isValidId(roomId) &&
+        isValidChatRoom(incoming()) &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid in existing().memberUids &&
+            incoming().creatorId == existing().creatorId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderName', 'memberUids', 'updatedAt'])
+          ) ||
+          (
+            existing().visibility == 'public' &&
+            incoming().creatorId == existing().creatorId &&
+            incoming().createdAt == existing().createdAt &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(roomId) && (isAdmin() || (isSignedIn() && existing().creatorId == request.auth.uid));
+
+      // Messages inside room (denormalized visibility + memberUids)
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(messageId) && (
+          existing().visibility == 'public' ||
+          request.auth.uid in existing().memberUids ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          resource.data.visibility == 'public' ||
+          request.auth.uid in resource.data.memberUids ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn() &&
+          isValidId(roomId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().roomId == roomId &&
+          incoming().senderId == request.auth.uid &&
+          incoming().keys().hasAll(['roomId', 'senderId', 'senderName', 'text', 'visibility', 'memberUids', 'createdAt']) &&
+          incoming().keys().hasOnly(['roomId', 'senderId', 'senderName', 'text', 'visibility', 'memberUids', 'createdAt']) &&
+          (incoming().visibility == 'public' || request.auth.uid in incoming().memberUids || isAdmin());
+
+        allow update: if false;
+        allow delete: if isValidId(roomId) && isValidId(messageId) && (isAdmin() || (isSignedIn() && existing().senderId == request.auth.uid));
+      }
+    }
+  }
+}

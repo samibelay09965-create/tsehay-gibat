@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Student or admin profile for Tsehay Gibat Primary School. PII is restricted to the owner and admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "educationLevel": { "type": "string", "enum": ["primary", "secondary"] },
+        "grade": { "type": "integer" },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "age": { "type": "integer" },
+        "role": { "type": "string", "enum": ["student", "admin"] },
+        "twoFactorEnabled": { "type": "boolean" },
+        "preferredLanguage": { "type": "string", "enum": ["am", "en"] },
+        "onboardingComplete": { "type": "boolean" },
+        "photoUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "fullName", "email", "educationLevel", "grade", "gender", "role", "twoFactorEnabled", "preferredLanguage", "onboardingComplete", "createdAt", "updatedAt"]
+    },
+    "DirectoryEntry": {
+      "title": "Directory Entry",
+      "description": "Minimal non-PII profile entry for peer chat discovery.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "educationLevel": { "type": "string", "enum": ["primary", "secondary"] },
+        "grade": { "type": "integer" },
+        "role": { "type": "string", "enum": ["student", "admin"] },
+        "listed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "educationLevel", "grade", "role", "listed", "updatedAt"]
+    },
+    "StudySchedule": {
+      "title": "Study Schedule",
+      "description": "Personal study schedule and alarm configuration for a student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "hour": { "type": "integer" },
+        "minute": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "startTime", "endTime", "hour", "minute", "enabled", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "Activity Log",
+      "description": "Timeline of user activities displayed on the Profile screen.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string", "enum": ["book", "study", "ai", "report", "chat", "security"] },
+        "title": { "type": "string" },
+        "detail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "title", "detail", "createdAt"]
+    },
+    "Textbook": {
+      "title": "Textbook",
+      "description": "Admin-published free school textbook downloadable into in-app offline storage.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "educationLevel": { "type": "string", "enum": ["primary", "secondary"] },
+        "grade": { "type": "integer" },
+        "description": { "type": "string" },
+        "contentSummary": { "type": "string" },
+        "chapterCount": { "type": "integer" },
+        "fileSizeKb": { "type": "integer" },
+        "accentColorHex": { "type": "string" },
+        "uploadedBy": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subject", "educationLevel", "grade", "description", "contentSummary", "chapterCount", "fileSizeKb", "uploadedBy", "published", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "School notices, new feature updates, and 2FA reminders published by admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["admin", "feature", "security", "event"] },
+        "authorName": { "type": "string" },
+        "authorId": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "authorName", "authorId", "published", "createdAt"]
+    },
+    "StudentReport": {
+      "title": "Student Report",
+      "description": "Feedback, suggestions, or issue reports sent from students to school admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "category": { "type": "string", "enum": ["bug", "feedback", "suggestion", "textbook"] },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "reporterName", "category", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "Chat Room",
+      "description": "School chat rooms supporting public student groups, channels, and private 1:1 chats.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "roomType": { "type": "string", "enum": ["group", "channel", "private"] },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "description": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "lastMessage": { "type": "string" },
+        "lastSenderName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "roomType", "visibility", "creatorId", "creatorName", "memberUids", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Messages inside a chat room with denormalized visibility and memberUids for fast rule checks.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderId", "senderName", "text", "visibility", "memberUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles containing PII."
+    },
+    "/users/{userId}/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/StudySchedule" },
+      "description": "User-scoped study schedule and alarm items."
+    },
+    "/users/{userId}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "User-scoped activity log displayed in Profile."
+    },
+    "/directory/{userId}": {
+      "schema": { "$ref": "#/entities/DirectoryEntry" },
+      "description": "Non-PII directory for discovering classmates to start private chats."
+    },
+    "/textbooks/{bookId}": {
+      "schema": { "$ref": "#/entities/Textbook" },
+      "description": "Published school textbooks managed by admins."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "School notices and security reminders."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/StudentReport" },
+      "description": "Student feedback and issue reports."
+    },
+    "/chatRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Groups, channels, and private chats."
+    },
+    "/chatRooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside chat rooms."
+    }
+  }
+}
